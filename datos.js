@@ -29,7 +29,7 @@ const jexp = id => all('exp').filter(e => e.ok && e.job === id).sort((a, b) => b
 const evat = e => conf().reclaim ? +e.vat || 0 : 0;                // exento: el IVA no aparece
 const rems = () => all('rem').filter(m => !m.done).sort((a, b) => (a.at || '9').localeCompare(b.at || '9'));
 const now = () => iso() + 'T' + new Date().toTimeString().slice(0, 5);
-const sname = s => (s.qty && s.qty !== 1 ? String(s.qty).replace('.', conf().country === 'UK' ? '.' : ',') + ' ' : '') + s.name;
+const sname = s => (s.qty && s.qty !== 1 || s.unit ? String(s.qty || 1).replace('.', conf().country === 'UK' ? '.' : ',') + ' ' + (s.unit ? s.unit + ' · ' : '') : '') + s.name;
 const pend = () => all('exp').filter(e => !e.ok);
 // Pagos del cliente: lista con fecha y nota; j.paid es el formato antiguo
 const pays = j => [...(j.paid ? [{id: 'old', amount: j.paid, date: '', note: ''}] : []), ...(j.pays || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));

@@ -1,6 +1,6 @@
 // Navegación, acciones y formularios
 let stack = [['home']], chat = [], loaded = false, aiRun = 0, toastT, pdfjsP, sigDirty = false;
-const NODOCK = ['install', 'prova', 'problem', 'crash', 'lang', 'country', 'guia1', 'guia2', 'guia3', 'chat', 'loading', 'sign', 'expense', 'jobEdit', 'extraEdit', 'workEdit', 'personEdit', 'remEdit', 'inv', 'invEdit', 'invNew', 'company', 'country', 'quo', 'quoView', 'quoNew', 'quoEdit', 'quoSign', 'pro'];
+const NODOCK = ['install', 'prova', 'problem', 'crash', 'lang', 'country', 'guia1', 'guia2', 'guia3', 'chat', 'loading', 'sign', 'expense', 'jobEdit', 'extraEdit', 'workEdit', 'personEdit', 'remEdit', 'inv', 'invEdit', 'invNew', 'company', 'country', 'mats', 'shop', 'quo', 'quoView', 'quoNew', 'quoEdit', 'quoSign', 'pro'];
 const cur = () => stack.at(-1);
 let chatJob = '';
 // Obra en la que está el usuario: dentro de ella no se pregunta ni se enseñan las demás
@@ -15,7 +15,7 @@ function render(keep) {
     NODOCK.includes(n) ? '' : `<nav id="dock">${camera('d-cam', `<span>${I('cam')}</span>${L('Ticket', 'Scontrino', 'Receipt')}`)}<button class="mic" data-a="talk" aria-label="${L('Toca y habla', 'Tocca e parla', 'Tap and talk')}"><span>${I('mic')}</span>${L('Toca y habla', 'Tocca e parla', 'Tap and talk')}</button>${ctxJob() ? `<button data-a="go" data-x="extraEdit"><span>${I('plus')}</span>${L('Extra', 'Extra', 'Extra')}</button>` : `<button data-a="quoNew"><span>${I('quo')}</span>${L('Presup.', 'Preventivo', 'Quote')}</button>`}</nav>`;
   if (n === 'chat') { micUI(); scrollTo(0, document.body.scrollHeight); } else scrollTo(0, keep ? y : 0);
   document.querySelectorAll('[data-ph]').forEach(async im => { try { im.src = await fotos.url(im.dataset.ph); } catch (e) { im.remove(); } });
-  micUI(); if (n === 'sign' || n === 'quoSign') setupSig(); crewUI();
+  if (ia.live && (!$('#mic') || ia.scr !== n)) ia.stop(false); micUI(); if ($('#mt')) matLive(); if (n === 'quoEdit') { QE = {hand: !!Q(cur()[1])?.fixp, cost: 0}; quoLive(''); } if (n === 'sign' || n === 'quoSign') setupSig(); crewUI();
   if (draft) { for (const [k, v] of Object.entries(draft)) document.querySelectorAll(`#app form [name="${k}"]`).forEach(e => { if (e.type === 'radio') e.checked = e.value === v; else if (!/file|checkbox|hidden/.test(e.type)) e.value = v; }); draft = null; dirty = true; }
   invUI();
 }
@@ -37,7 +37,7 @@ function sheet(h) { sheetBack = document.activeElement; $('#sheet').innerHTML = 
 function closeSheet() { $('#sheet').hidden = true; audio.pause(); sheetBack?.isConnected && sheetBack.focus(); }
 function help(k) { sheet(`<div class="row"><span class="cy">${I('vol')}</span><span class="grow"></span></div><p class="t">${esc(htxt(k))}</p><div class="bs">${btn(L('Escuchar', 'Ascolta', 'Listen'), 'play', k, '', 'play')}${btn(L('Entendido', 'Capito', 'Got it'), 'close', '', 'p')}</div>`); guia(HELP[k][0]); }
 let yes; function ask(t, s, b, fn) { yes = fn; sheet(`<p class="t">${esc(t)}</p><p class="m">${esc(s)}</p><div class="bs">${btn(L('Cancelar', 'Annulla', 'Cancel'), 'close')}${btn(b, 'yes', '', 'x')}</div>`); }
-function micUI() { const m = $('#mic'); if (!m) return; m.classList.toggle('live', ia.live); m.innerHTML = I(ia.live ? 'stop' : 'mic'); m.setAttribute('aria-label', ia.live ? L('Parar y enviar', 'Ferma e invia', 'Stop and send') : L('Hablar', 'Parla', 'Talk')); }
+function micUI() { const m = $('#mic'); if (!m) return; m.classList.toggle('live', ia.live); m.disabled = !!ia.busy; m.innerHTML = ia.busy ? '<span class="sp"></span>' : I(ia.live ? 'stop' : 'mic'); m.setAttribute('aria-label', ia.live ? L('Parar y enviar', 'Ferma e invia', 'Stop and send') : L('Hablar', 'Parla', 'Talk')); }
 
 // Asistente
 async function sendAsk() {
@@ -60,12 +60,12 @@ async function sendAsk() {
   const qa = m.acts?.find(a => a.type === 'quote'); if (qa) m.acts = m.acts.filter(a => a !== qa);
   const op = m.acts?.find(a => a.type === 'open'); if (op) m.acts = m.acts.filter(a => a.type !== 'open');
   if (op && !m.acts.length) { const v = {job: ['job', op.id], extra: ['extra', op.id], expenses: ['expenses', op.id || 'all'], shop: ['shop', op.id], team: ['team'], report: ['report'], reminders: ['rems'], sort: ['sort'], extras: ['extras'], newjob: ['newJob'], settings: ['settings'], company: ['company'], invoices: ['invoices', S.jobs[op.id] ? op.id : ''], invoice: ['inv', op.id], quotes: ['quotes'], quote: ['quo', op.id], clients: ['clients'], whychooseme: ['pro']}[op.screen]; if (v && !(['job', 'shop'].includes(v[0]) && !S.jobs[v[1]]) && !(v[0] === 'extra' && !S.extras[v[1]]) && !(v[0] === 'quo' && !S.quo[v[1]]) && !(/^inv/.test(v[0]) && !INV()) && !(v[0] === 'inv' && !S.inv[v[1]])) m.open = v.join('|'); }
-  const AUTO = ['shop', 'shopedit', 'shopdel', 'bought', 'reminder', 'note'], au = (m.acts || []).filter(a => AUTO.includes(a.type));
+  const AUTO = ['shop', 'shopedit', 'shopdel', 'bought', 'reminder', 'note', 'start'], au = (m.acts || []).filter(a => AUTO.includes(a.type));
   if (chat.at(-1) !== mine) return; if (au.length) { doActs(au); m.saved = au; m.acts = m.acts.filter(a => !au.includes(a)); }
   chat[chat.length - 1] = m; if (cur()[0] === 'chat') { render(); ia.say(m.ai); if (qa) { qn = {text: String(qa.text), pics: [], plan: [], cl: qa.client ? {name: String(qa.client), ...(clients().find(c => c.id === ckey(qa.client)) ? (({phone, address}) => ({phone, address}))(clients().find(c => c.id === ckey(qa.client))) : {})} : undefined}; setTimeout(() => { if (cur()[0] === 'chat') makeQuo(); }, 900); } }
 }
 const remAt = a => /^\d{4}-\d\d-\d\d$/.test(a.date || '') ? a.date + 'T' + (/^\d\d:\d\d$/.test(a.time || '') ? a.time : '08:00') : '';
-const okAct = a => { if (!a || typeof a !== 'object') return false; const j = S.jobs[a.job]; switch (a.type) { case 'open': return true; case 'job': return !!a.name; case 'expense': return (j || a.job === 'general') && num(a.total) > 0; case 'work': return j && a.person && wcost(a) > 0; case 'extra': return j && a.title && num(a.total) > 0; case 'shop': return j && a.items?.length; case 'bought': return j && a.names?.length; case 'shopedit': case 'shopdel': return !!S.shop[a.id]; case 'reminder': return !!a.text; case 'quote': return !!a.text; case 'note': return !!(a.client && a.text); case 'clientpaid': return j && num(a.amount) > 0; case 'invoice': return INV() && j && (num(a.amount) > 0 || left2inv(j) > .004); } return false; };
+const okAct = a => { if (!a || typeof a !== 'object') return false; const j = S.jobs[a.job]; switch (a.type) { case 'open': return true; case 'job': return !!a.name; case 'expense': return (j || a.job === 'general') && num(a.total) > 0; case 'work': return j && a.person && wcost(a) > 0; case 'extra': return j && a.title && num(a.total) > 0; case 'shop': return j && a.items?.length; case 'bought': return j && a.names?.length; case 'shopedit': case 'shopdel': return !!S.shop[a.id]; case 'reminder': return !!a.text; case 'quote': return !!a.text; case 'start': return !!(j || S.quo[a.job]) && /^\d{4}-\d\d-\d\d$/.test(a.date || ''); case 'note': return !!(a.client && a.text); case 'clientpaid': return j && num(a.amount) > 0; case 'invoice': return INV() && j && (num(a.amount) > 0 || left2inv(j) > .004); } return false; };
 const dok = d => /^\d{4}-\d\d-\d\d$/.test(d || '') && !isNaN(new Date(d + 'T12:00')) ? d : iso();
 function doActs(acts) {
   const add = (c, o) => put(c, o), chg = (c, id, o) => put(c, {...S[c][id], ...o});
@@ -75,8 +75,9 @@ function doActs(acts) {
     case 'expense': add('exp', {id: uid(), job: a.job, supplier: a.supplier || '', desc: a.desc || '', total: r2(num(a.total)), vat: +(a.vat ?? conf().rates[0]), date: dok(a.date), ok: true}); break;
     case 'work': { let p = S.people[a.person] || all('people').find(p => p.name.toLowerCase() === String(a.person).toLowerCase()); const pay = ['h', 'd', 'f'].includes(a.pay) ? a.pay : p?.pay || 'h'; if (!p) p = add('people', {id: uid(), name: String(a.person), role: '', pay, rate: num(a.rate)}); add('work', {id: uid(), person: p.id, pname: p.name, job: a.job, date: dok(a.date), qty: num(a.qty) || 1, pay, rate: num(a.rate), cost: wcost({...a, pay})}); break; }
     case 'extra': last = add('extras', {id: uid(), job: a.job, title: a.title, desc: a.desc || '', total: r2(num(a.total)), vat: +(a.vat ?? conf().rates[0]), status: 'draft', date: iso()}); break;
-    case 'shop': for (const x of a.items) if (x?.n) add('shop', {id: uid(), job: a.job, name: String(x.n), qty: num(x.qty) || 1, est: num(x.est), done: false}); break;
-    case 'shopedit': chg('shop', a.id, {...(num(a.qty) > 0 ? {qty: num(a.qty)} : {}), ...(a.name ? {name: String(a.name)} : {})}); break;
+    case 'shop': for (const x of a.items) if (x?.n) { const k = matMem().find(y => ckey(y.n) === ckey(x.n)), qty = num(x.qty) || 1, up = num(x.up) || (num(x.est) ? num(x.est) / qty : k?.up || 0); add('shop', {id: uid(), job: a.job, name: String(x.n), qty, unit: String(x.unit || k?.unit || ''), up, est: r2(qty * up), d: iso(), done: false}); } break;
+    case 'start': setStart(S.quo[a.job] ? 'quo' : 'job', a.job, a.date); break;
+    case 'shopedit': { const o = S.shop[a.id], qty = num(a.qty) || o.qty || 1, up = num(a.up) || o.up || (o.est ? o.est / (o.qty || 1) : 0); chg('shop', a.id, {qty, up, est: r2(qty * up), ...(a.name ? {name: String(a.name)} : {})}); } break;
     case 'shopdel': del('shop', a.id); break;
     case 'reminder': { const o = a.shop && all('rem').find(m => !m.done && m.shop && m.job === a.job), v = {text: String(a.text), job: S.jobs[a.job] ? a.job : '', shop: !!a.shop, at: remAt(a), told: false, done: false}; o ? chg('rem', o.id, v) : add('rem', {id: uid(), ...v}); break; }
     case 'bought': for (const n of a.names) { const s = all('shop').find(s => s.job === a.job && !s.done && s.name.toLowerCase() === String(n).toLowerCase()); if (s) chg('shop', s.id, {done: true}); } break;
@@ -100,14 +101,14 @@ async function photos(files) {
   for (const [e, blob] of todo) {
     let r, rid = ''; try { const p = readTicket(blob, ctx); rid = ia.rid; r = await p; if (r.readable === false || !(num(r.total) > 0)) bug({message: 'Scontrino non letto'}, 'IA'); } catch (x) { r = {readable: false}; rid = ''; toast(ia.why(x)); }
     if (!S.exp[e.id]) continue; const A = jobs('active'), good = r.readable !== false && num(r.total) > 0, j = ctx || S.jobs[r.job] ? ctx || r.job : A.length === 1 ? A[0].id : '';
-    const rd = put('exp', {...S.exp[e.id], rid, reading: false, bad: !good, total: good ? r2(num(r.total)) : 0, vat: r.vat != null && isFinite(+r.vat) ? +r.vat : conf().rates[0], supplier: String(r.supplier || ''), desc: String(r.desc || ''), date: dok(r.date), lines: (Array.isArray(r.lines) ? r.lines : []).slice(0, 40).map(l => ({n: String(l?.n || ''), p: num(l?.p)})), job: j, match: (Array.isArray(r.match) ? r.match : []).filter(m => S.shop[m?.id]).map(m => ({id: m.id, qty: num(m.qty)})), why: ctx ? '' : S.jobs[r.job] ? String(r.why || '') : j ? L('Es tu única obra activa.', 'È il tuo unico cantiere attivo.', 'It is your only active job.') : ''});
+    const rd = put('exp', {...S.exp[e.id], rid, reading: false, bad: !good, total: good ? r2(num(r.total)) : 0, vat: r.vat != null && isFinite(+r.vat) ? +r.vat : conf().rates[0], supplier: String(r.supplier || ''), desc: String(r.desc || ''), date: dok(r.date), lines: (Array.isArray(r.lines) ? r.lines : []).slice(0, 40).map(l => ({n: String(l?.n || ''), q: num(l?.q), p: num(l?.p)})), job: j, match: (Array.isArray(r.match) ? r.match : []).filter(m => S.shop[m?.id]).map(m => ({id: m.id, qty: num(m.qty)})), why: ctx ? '' : S.jobs[r.job] ? String(r.why || '') : j ? L('Es tu única obra activa.', 'È il tuo unico cantiere attivo.', 'It is your only active job.') : ''});
     rd.read = {total: rd.total, date: rd.date, supplier: rd.supplier, vat: rd.vat, job: rd.job}; put('exp', rd);
     if (one) { if (my === aiRun && cur()[0] === 'loading') { go('expense', e.id); const x = missing(S.exp[e.id]); if (x) ia.say(missTxt(x)); } } else refresh();
   }
 }
 function tick(e) { if (!e.job || !e.lines) return []; const w = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(x => x.length > 3), T = new Set(w((e.lines || []).map(l => l.n).join(' ') + ' ' + e.desc)); return all('shop').filter(s => s.job === e.job && !s.done && w(s.name).length && w(s.name).slice(0, 2).every(x => [...T].some(t => t.startsWith(x.slice(0, 5))))); }
 function afterExp(e) { const M = (e.match || []).filter(m => S.shop[m.id]?.job === e.job && !S.shop[m.id].done), X = M.length ? M.map(m => S.shop[m.id]) : tick(e);
-  X.forEach(s => { const g = M.find(m => m.id === s.id)?.qty, q = s.qty || 1; put('shop', g && g < q ? {...s, qty: r2(q - g)} : {...s, done: true}); });
+  X.forEach(s => { const g = M.find(m => m.id === s.id)?.qty, q = s.qty || 1; put('shop', g && g < q ? {...s, qty: r2(q - g), est: r2((s.est || 0) * (q - g) / q)} : {...s, done: true}); });
   if (X.length && !all('shop').some(s => s.job === e.job && !s.done)) all('rem').filter(m => m.shop && !m.done && m.job === e.job).forEach(m => put('rem', {...m, done: true})); toast(`${L('Guardado', 'Salvato', 'Saved')}: ${money(e.total)} · ${jname(e.job)}`); }
 
 // Presupuesto en PDF o foto
@@ -156,7 +157,7 @@ const A = {
   lang: x => { draft = Object.fromEntries([...document.querySelectorAll('#app form input[name=uname]')].map(e => [e.name, e.value])); setConf({lang: x}); render(true); },
   theme: x => { mem.set('siteai-theme', x); applyTheme(); render(true); },
   skip: () => { audio.pause(); setConf({done: true}); stack = [['home']]; render(); }, reguide: () => { setConf({seen: {}, done: false}); go(jobs('active').length ? 'guia2' : 'guia1'); guia(HELP[jobs('active').length ? 'guia2' : 'guia1'][0]); },
-  talk: x => { const c = ctxJob(); if (c !== chatJob) { chat = []; chatJob = c; } go('chat'); if (x) { const e = $('#say'); e.value = ia.base = x; } ia.hear(); if (x) ia.base = x; }, mic: () => ia.live ? ia.stop() : ia.hear(), ask: x => { $('#say').value = x; sendAsk(); },
+  talk: x => { const c = ctxJob(); if (c !== chatJob) { chat = []; chatJob = c; } go('chat'); if (x) $('#say').value = x; ia.hear(); if (x) ia.base = x; }, mic: () => ia.live ? ia.stop() : ia.hear(), ask: x => { $('#say').value = x; sendAsk(); },
   actNo: i => { chat[i].done = 'no'; outcome(chat[i].rid, 'refused'); render(); },
   actYes: i => { const m = chat[i]; if (m.done) return; m.done = 'yes'; outcome(m.rid, 'confirmed'); const last = doActs(m.acts), a = m.acts[0]; if (!conf().done && m.acts.some(a => a.type === 'job')) { chat = []; stack = [['guia2']]; render(); guia(HELP.guia2[0]); return; }
     if (m.acts.length === 1 && a.type === 'extra') { pop(); go('extra', last.id); return; } if (last && S.inv[last.id]) { pop(); go('inv', last.id); return; } m.job = a.type === 'job' ? last.id : a.job; render(); },
@@ -180,7 +181,7 @@ const F = {
   country: (d, x) => { const p = PAIS[d.country], c = conf(); setConf({country: d.country, reclaim: d.reclaim === '1', ...(d.country !== c.country ? {rates: p.iva, cur: p.cur} : {})}); if (x) { pop(); render(); return; } stack = [['guia1']]; render(); guia(HELP.guia1[0]); },
   rates: d => { const r = d.rates.split(/[\s;/]+/).map(x => parseFloat(x.replace(',', '.'))).filter(x => x >= 0 && x < 100); if (r.length) { setConf({rates: r}); toast(L('Guardado', 'Salvato', 'Saved')); } render(true); },
   company: d => { setConf({co: d}); back(); toast(L('Guardado', 'Salvato', 'Saved')); },
-  job: (d, id) => { const o = S.jobs[id], nd = o ? null : newDraft && cur()[2] ? newDraft : null, j = put('jobs', {status: 'active', paid: 0, parts: nd?.parts, terms: nd?.terms, ...o, id: id || uid(), name: d.name.trim(), budget: r2(num(d.budget)), vat: +d.vat, client: d.client.trim(), phone: d.phone.trim(), address: d.address.trim(), start: d.start}); nd?.shop?.forEach(s => put('shop', {id: uid(), job: j.id, name: s.n, qty: s.qty, est: s.est, done: false})); newDraft = null;
+  job: (d, id) => { const o = S.jobs[id], nd = o ? null : newDraft && cur()[2] ? newDraft : null, j = put('jobs', {status: 'active', paid: 0, parts: nd?.parts, terms: nd?.terms, ...o, id: id || uid(), name: d.name.trim(), budget: r2(num(d.budget)), vat: +d.vat, client: d.client.trim(), phone: d.phone.trim(), address: d.address.trim(), start: d.start, ask: false}); syncStart(j.id); nd?.shop?.forEach(s => put('shop', {id: uid(), job: j.id, name: s.n, qty: s.qty, est: s.est, done: false})); newDraft = null;
     if (!conf().done) { stack = [['guia2']]; render(); guia(HELP.guia2[0]); return; } if (o) back(); else { stack = [['home']]; go('job', j.id); } toast(L('Guardado', 'Salvato', 'Saved')); },
   paid: (d, id) => { if (!(num(d.amount) > 0)) return toast(L('Escribe el importe', "Scrivi l'importo", 'Type the amount')); const p = addPay(id, num(d.amount), d.date, d.note.trim()); if (INV() && !!d.mk !== !!conf().mkinv) setConf({mkinv: !!d.mk}); if (d.mk && INV()) return go('inv', draftInv(id, {amount: num(d.amount), pay: p, date: d.date}).id); render(true); toast(L('Pago apuntado', 'Pagamento segnato', 'Payment logged')); },
   terms: (d, id) => { put('jobs', {...S.jobs[id], terms: d.terms.trim()}); render(true); toast(L('Guardado', 'Salvato', 'Saved')); },
