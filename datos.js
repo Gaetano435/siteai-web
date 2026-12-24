@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const S = {jobs: {}, exp: {}, extras: {}, people: {}, work: {}, shop: {}, rem: {}, inv: {}, set: {}};
+const S = {jobs: {}, exp: {}, extras: {}, people: {}, work: {}, shop: {}, rem: {}, inv: {}, quo: {}, cli: {}, set: {}};
 const PAIS = {ES: {n: ['España', 'Spagna', 'Spain'], iva: [21, 10, 4], cur: 'EUR'}, IT: {n: ['Italia', 'Italia', 'Italy'], iva: [22, 10, 5, 4], cur: 'EUR'}, UK: {n: ['Reino Unido', 'Regno Unito', 'United Kingdom'], iva: [20, 5, 0], cur: 'GBP'}, OT: {n: ['Otro país', 'Altro Paese', 'Other country'], iva: [20], cur: 'EUR'}};
 const conf = () => ({id: 'main', lang: 'es', country: 'ES', rates: [21, 10, 4], cur: 'EUR', reclaim: true, voice: true, guide: true, seen: {}, co: {}, ...S.set.main});
 const LI = () => ['es', 'it', 'en'].indexOf(conf().lang);
@@ -43,9 +43,10 @@ function calc(j) {
   const extras = sum(ap, e => val(e.total, e.vat)), income = r2(val(j.budget || 0, j.vat) + extras);
   const mat = sum(jexp(j.id), e => val(e.total, e.vat)), lab = sum(all('work').filter(w => w.job === j.id), w => w.cost);
   const miss = all('shop').filter(s => s.job === j.id && !s.done), missing = sum(miss, s => val(s.est || 0, conf().rates[0]));
-  const left = r2(income - mat - lab), fore = r2(left - missing), pct = income > 0 ? (mat + lab) / income : mat + lab > 0 ? 1.01 : 0;
+  const toMat = Math.max(missing, r2((j.plan?.mat || 0) - mat)), toLab = Math.max(0, r2((j.plan?.lab || 0) - lab)); // lo que falta según el presupuesto
+  const left = r2(income - mat - lab), fore = r2(left - toMat - toLab), pct = income > 0 ? (mat + lab) / income : mat + lab > 0 ? 1.01 : 0;
   const bill = r2((j.budget || 0) + sum(ap, e => e.total)), paid = r2(pays(j).reduce((n, p) => n + p.amount, 0));
-  return {income, extras, wait: sum(wa, e => e.total), mat, lab, missing, nmiss: miss.length, left, fore, pct, bill, paid, owed: r2(bill - paid - pays(j).reduce((n, p) => n + (p.off || 0), 0)), cls: left < 0 ? 'r' : pct >= .8 || fore < 0 ? 'o' : 'g'};
+  return {income, extras, wait: sum(wa, e => e.total), mat, lab, missing, toMat, toLab, nmiss: miss.length, left, fore, pct, bill, paid, owed: r2(bill - paid - pays(j).reduce((n, p) => n + (p.off || 0), 0)), cls: left < 0 ? 'r' : pct >= .8 || fore < 0 ? 'o' : 'g'};
 }
 const COL = {g: 'var(--g)', o: 'var(--o)', r: 'var(--r)'};
 
@@ -95,5 +96,6 @@ function demo() {
   a('work', 'wm', {person: 'demo-l', job: M, date: D(10), qty: 13, pay: 'd', rate: 110, cost: 1430, paid: true});
   a('extras', 'x1', {job: P, title: L('Cambiar tubería rota', 'Cambio tubo rotto', 'Replace broken pipe'), desc: L('Abrir la pared, cambiar el tramo de tubería y cerrar.', 'Apertura della parete, cambio del tubo e chiusura.', 'Open the wall, replace the pipe section and close.'), total: 300, vat: v, status: 'sent', sentAt: D(1), date: D(1)});
   a('extras', 'x2', {job: C, title: L('3 enchufes más', '3 prese in più', '3 extra sockets'), desc: '', total: 270, vat: v, status: 'approved', date: D(5), signedAt: D(4)});
+  a('quo', 'q1', {num: 'P-DEMO', made: iso() + 'T08:00:00', date: D(4), status: 'sent', sentAt: D(4), title: L('Pintar piso · Marta', 'Pittura casa · Marta', 'Painting · Marta'), cl: {name: 'Marta Soler', phone: '', address: 'C/ Colón 5'}, vat: v, rate: 110, terms: '', valid: 30, duration: 5, low: 1500, high: 2300, mkt: '', intro: L('Tu casa quedará limpia y luminosa, lista para entrar.', 'La tua casa sarà pulita e luminosa, pronta da vivere.', 'Your home will be clean and bright, ready to live in.'), incl: [L('Proteger suelos y muebles', 'Protezione di pavimenti e mobili', 'Floors and furniture protected'), L('Limpieza final', 'Pulizia finale', 'Final clean')], excl: [L('Mover muebles grandes', 'Spostare mobili grandi', 'Moving large furniture')], cmp: [], tips: [], asks: [], measures: [], shop: [], parts: [{id: 'a', n: L('Preparar paredes y techos', 'Preparazione di pareti e soffitti', 'Prepare walls and ceilings'), d: L('Tapar grietas y lijar, 80 m² de casa', 'Stuccatura e carteggio, casa di 80 m²', 'Fill cracks and sand, 80 m² home'), price: 800, mat: 90, days: 4}, {id: 'b', n: L('Dos manos de pintura', 'Due mani di pittura', 'Two coats of paint'), d: L('Pintura lavable blanca', 'Pittura lavabile bianca', 'White washable paint'), price: 1500, mat: 380, days: 6}]});
   [[L('Mampara de ducha', 'Box doccia', 'Shower screen'), 290], [L('Grifo termostático', 'Miscelatore', 'Thermostatic tap'), 95]].forEach((s, i) => a('shop', 's' + i, {job: P, name: s[0], est: s[1], done: false}));
 }
