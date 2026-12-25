@@ -11,7 +11,7 @@ const cp = {t: 0, busy: false, off: false, get st() { try { return JSON.parse(me
   mark() { if (!this.on()) return; if (!this.st.dirty) this.set({dirty: 1}); clearTimeout(this.t); this.t = setTimeout(() => this.save(), 15000); },
   async save(force) {
     if (!this.on() || this.busy || this.off || !navigator.onLine || !loaded || !this.st.dirty && !force) return; this.busy = true; clearTimeout(this.t); this.set({dirty: 0});
-    try { const r = await this.call({op: 'save', base: this.st.rev || 0, force: !!force, jobs: all('jobs').filter(j => !j.demo).length, data: await this.pack(S)}); if (r.ok) this.set({rev: r.rev, at: r.rev}); else { this.set({dirty: 1}); if (r.error === 'conflict') { this.off = true; this.clash(r); } else throw {code: r.error}; } }
+    try { const r = await this.call({op: 'save', base: this.st.rev || 0, force: !!force, jobs: all('jobs').filter(j => !j.demo).length, data: await this.pack(S)}); if (r.ok) this.set({rev: r.rev, at: r.rev}); else { this.set({dirty: 1}); if (r.error === 'conflict') { this.off = true; this.clash(r); } else if (r.error === 'device') lock(); else throw {code: r.error}; } }
     catch (e) { this.set({dirty: 1}); if (navigator.onLine) bug(e?.name === 'TypeError' ? 'rete' : e, 'copia'); } this.busy = false; if ($('#cpst')) $('#cpst').textContent = cpTxt();
   },
   clash(r) { sheet(`<p class="t">${L('Hay datos más nuevos de otro móvil', 'Ci sono dati più recenti di un altro telefono', 'There is newer data from another phone')}</p><p class="m">${esc(r.device)} · ${esc(cpWhen(r.at))} · ${nJobs(r.jobs)}</p>${btn(L('Usar esos', 'Usa quelli', 'Use those'), 'cpUse', 'ultima', 'p')}${btn(L('Seguir con los de este móvil', 'Continua con quelli di questo telefono', 'Keep the ones on this phone'), 'cpKeep')}`); },
@@ -35,3 +35,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cp.sa
 // Qué pantallas se usan: solo el nombre y cuántas veces
 const uso = {c: {}, at: 0, hit(n) { if (HOST && n !== 'loading') this.c[n] = (this.c[n] || 0) + 1; }, send() { if (!Object.keys(this.c).length || Date.now() - this.at < 18e5) return; ev('use', {detail: JSON.stringify(this.c)}); this.c = {}; this.at = Date.now(); flush(); }};
 document.addEventListener('visibilitychange', () => { if (document.hidden) uso.send(); });
+
+// Un código, un móvil: el primero que entra queda unido al código y los demás se bloquean
+const enter = async () => { if (!HOST || !tcode() || !navigator.onLine) return 'off'; try { const r = await fetch(COPIA.replace('siteai-copia', 'siteai-accesso'), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: tcode(), dev: cp.dev(), device: device()}), signal: AbortSignal.timeout?.(12000)}), j = await r.json(); return j.ok ? 'ok' : ['device', 'code'].includes(j.error) ? j.error : 'off'; } catch (e) { return 'off'; } };
+const lockT = () => L('Este enlace ya se usa en otro móvil.', 'Questo link è già in uso su un altro telefono.', 'This link is already in use on another phone.');
+const lock = () => { if (cur()[0] === 'bloq') return; if ($('#sheet')) closeSheet(); stack = [['bloq']]; render(); };
+NODOCK.push('bloq');
+V.bloq = () => `<div class="mid" style="padding-top:16vh"><span class="cy">${I('warn')}</span><h2>${lockT()}</h2><p>${L('Es personal: cada enlace funciona en un solo móvil.', 'È personale: ogni link funziona su un solo telefono.', 'It is personal: each link works on one phone only.')}</p><p class="m">${L('¿Has cambiado de móvil o has reinstalado la app? Escribe a Gaetano y te lo desbloquea. Ya le ha llegado un aviso.', 'Hai cambiato telefono o reinstallato l\'app? Scrivi a Gaetano e te lo sblocca. Gli è già arrivato un avviso.', 'New phone, or reinstalled the app? Message Gaetano and he will unlock it. He has already been notified.')}</p>${btn(L('Probar otra vez', 'Riprova', 'Try again'), 'unlock', '', 'p')}${langs()}</div>`;
+A.unlock = async () => { const a = await enter(); if (a === 'ok') { stack = [[firstScreen() || (conf().done ? 'home' : 'lang')]]; render(); if (trialOk()) cpFind(); } else toast(a === 'off' ? L('Sin conexión', 'Sei senza rete', 'You are offline') : lockT()); };
+if (HOST && trialOk()) enter().then(a => { if (a === 'device') lock(); });

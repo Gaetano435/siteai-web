@@ -1,5 +1,5 @@
 // Fase de prueba fuera de Claude: acceso con código, avisos de fallos y registro de peticiones
-const VER = 'v0.9';
+const VER = 'v1.0';
 const HOST = !window.claude?.use;
 const LOG = 'https://demon8n-n8n.cup5ta.easypanel.host/webhook/siteai-log';
 const mem = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
@@ -42,7 +42,7 @@ Object.assign(V, {
 const langs = () => `<div class="ch" style="justify-content:center">${[['es', 'Español'], ['it', 'Italiano'], ['en', 'English']].map(([k, n]) => `<button class="${conf().lang === k ? 'on' : ''}" data-a="lang" data-x="${k}">${n}</button>`).join('')}</div>`;
 const firstScreen = () => !HOST ? '' : trialOk() ? '' : !standalone() && (isI || isA) && !mem.get('siteai-noinst') ? 'install' : 'prova';
 A.noinst = () => { mem.set('siteai-noinst', '1'); stack = [['prova']]; render(); };
-F.prova = d => { if (d.code) { const c = d.code.trim().toLowerCase().replace(/.*[?&]c=/, ''); if (!/^[a-z0-9]{8,40}$/.test(c)) return toast(L('Ese código no parece correcto', 'Questo codice non sembra corretto', 'That code does not look right')); mem.set('siteai-code', c); } mem.set('siteai-ok', new Date().toISOString()); navigator.storage?.persist?.().catch(() => {}); ev('start', {detail: 'accepted'}); stack = [[conf().done ? 'home' : 'lang']]; render(); cpFind(); };
+F.prova = async d => { if (d.code) { const c = d.code.trim().toLowerCase().replace(/.*[?&]c=/, ''); if (!/^[a-z0-9]{8,40}$/.test(c)) return toast(L('Ese código no parece correcto', 'Questo codice non sembra corretto', 'That code does not look right')); mem.set('siteai-code', c); } const a = await enter(); if (a === 'code') { mem.set('siteai-code', ''); stack = [['prova']]; render(); return toast(ia.why({code: 'code'})); } if (a === 'device') return lock(); mem.set('siteai-ok', new Date().toISOString()); navigator.storage?.persist?.().catch(() => {}); ev('start', {detail: 'accepted'}); stack = [[conf().done ? 'home' : 'lang']]; render(); cpFind(); };
 F.problem = (d, from) => { ev('feedback', {screen: from, detail: d.t.trim()}); flush(); back(); toast(navigator.onLine ? L('Enviado. ¡Gracias!', 'Inviato. Grazie!', 'Sent. Thank you!') : L('Se enviará cuando tengas conexión', 'Partirà appena hai rete', 'It will be sent when you are online')); };
 A.problem = () => { const from = stack.at(-2)?.[0] || cur()[0]; go('problem', from); };
 A.thumb = x => { const [i, v] = x.split('|'), m = chat[i]; if (!m || m.th) return; m.th = v; outcome(m.rid, v); render(true); if (v === 'down') toast(L('Gracias. Dime cómo debería ser.', 'Grazie. Dimmi come dovrebbe essere.', 'Thanks. Tell me what it should be.')); };
