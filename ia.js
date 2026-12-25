@@ -14,19 +14,18 @@ const ia = {s: undefined, d: undefined, live: false, webhook: 'https://demon8n-n
 
   // Voz a texto
   wire() { this.d.onPartial(({text}) => this.show(this.base + text)); this.d.onFinal(({text}) => { this.base += text.trim() + ' '; this.show(this.base); }); this.d.onState(({state, reason}) => { this.live = state === 'listening'; micUI(); if (state === 'idle') this.done(this.send && reason !== 'hidden'); }); },
-  base: '', send: false, busy: false, after: null, recMax: 90000, el() { return $('#mt') || $('#say'); },
+  base: '', send: false, busy: false, after: null, recMax: 90000, el() { return $('#say'); },
   show(t) { const e = this.el(); if (e) { e.value = t; e.dispatchEvent(new Event('input', {bubbles: true})); } },
   canRec() { return HOST && !!(tcode() && navigator.mediaDevices?.getUserMedia && window.MediaRecorder); },
   canHear() { return !!(this.d || this.canRec() || HOST && (window.SpeechRecognition || window.webkitSpeechRecognition)); },
   typeIt(why) { this.live = false; this.busy = false; micUI(); this.el()?.focus(); if (why) toast(why); },
   hear() {
-    const e = this.el(), w = cur()[0] !== 'chat' && cur()[0] !== 'quo' && e?.value.trim(); this.base = w ? w + ' ' : ''; this.send = false; this.scr = cur()[0]; speechSynthesis?.cancel?.(); audio.pause();
-    const kb = L('Toca el micrófono del teclado y habla.', 'Tocca il microfono della tastiera e parla.', 'Tap the microphone on your keyboard and talk.');
-    if (this.d) { this.d.start().catch(e => { if (e?.code !== 'dismissed') this.d = null; this.typeIt(kb); }); return; }
+    const e = this.el(), w = cur()[0] !== 'chat' && e?.value.trim(); this.base = w ? w + ' ' : ''; this.send = false; this.scr = cur()[0]; speechSynthesis?.cancel?.(); audio.pause();
+    if (this.d) { this.d.start().catch(e => { if (e?.code !== 'dismissed') this.d = null; this.typeIt(); }); return; }
     if (this.canRec()) return this.rec();
-    const R = HOST && (window.SpeechRecognition || window.webkitSpeechRecognition); if (!R) return this.typeIt(kb);
+    const R = HOST && (window.SpeechRecognition || window.webkitSpeechRecognition); if (!R) return this.typeIt();
     const r = this.r = new R(); r.lang = LOC(); r.interimResults = true; r.continuous = true;
-    r.onresult = e => this.show(this.base + [...e.results].map(x => x[0].transcript).join(' ')); r.onend = () => { this.live = false; this.done(this.send); }; r.onerror = () => this.typeIt(kb);
+    r.onresult = e => this.show(this.base + [...e.results].map(x => x[0].transcript).join(' ')); r.onend = () => { this.live = false; this.done(this.send); }; r.onerror = () => this.typeIt();
     r.start(); this.live = true; micUI();
   },
   done(send) { this.busy = false; micUI(); const f = this.after; this.after = null; this.send = false; if (f) f(); else if (send) sendAsk(true); },
@@ -92,7 +91,8 @@ Action types:
 {"type":"bought","job":"job id","names":["exact shopping names"]}
 {"type":"clientpaid","job":"job id","amount":0,"date":"YYYY-MM-DD","note":"short note if given, e.g. first payment, bank transfer","invoice":false}${INV() ? '  (invoice:true only if he also asks for the invoice of that payment)' : ''}
 ${!INV() ? 'INVOICES: this app does not issue invoices in Spain. If he asks for one, say his accountant or invoicing program issues it and offer to log the payment. Never create one.' : `{"type":"invoice","job":"job id","amount":0,"desc":""}  (creates a DRAFT invoice to check and send. Only when the user asks for an invoice. amount = VAT-inclusive part to invoice; 0 = everything not invoiced yet. desc = what is invoiced, in ${({es: 'Spanish', it: 'Italian', en: 'English'})[DOCL()]}, only if the user says it. Never invent an invoice number.)`}
-{"type":"quote","text":"everything he said about the job to price, complete, in his words","client":""}  (use it when he asks for a NEW quote, estimate or price for a job to be done; the app prepares materials, labour and price by itself, so never invent a price in the reply and never ask for measures: just say you are preparing it. To change or send an existing quote, open it instead.)
+{"type":"quote","text":"everything he said about the job to price, complete, in his words","client":""}  (use it when he asks for a NEW quote, estimate or price for a job to be done; the app prepares materials, labour and price by itself, so never invent a price in the reply and never ask for measures: just say you are preparing it.)
+{"type":"quotechange","id":"quote id","text":"exactly what he wants to change or know, in his words"}  (when he wants to change something in an EXISTING quote, its materials, price, date or text, or asks what would happen to it. The app opens the quote and does it. To send it, open it instead.)
 {"type":"note","client":"client name","text":"short fact worth remembering about that client: tastes, times, keys, phone","phone":""}
 {"type":"open","screen":"job|extra|expenses|shop|team|report|sort|reminders|extras|newjob|settings|company${INV() ? '|invoices|invoice' : ''}|quotes|quote|clients|whychooseme","id":"job, extra or quote id if needed"}  (opens a screen; use it for "how do I..." questions after explaining, or to resend or remind about an extra: screen extra with its id. New workers are added in screen team. You cannot send messages yourself: the user presses send in WhatsApp.)
 Extras not approved do not count in the profit. A client signs an extra on the contractor's phone, or accepts by WhatsApp and the contractor marks it approved.
