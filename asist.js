@@ -1,8 +1,8 @@
 // El asistente dentro de cada pantalla: ya sabe de qué presupuesto u obra se habla, hace los cambios en el momento y se pueden deshacer
 const BAR = ['quo', 'mats', 'quoEdit', 'quoView', 'shop', 'quoNew'], TK = {};
-const tkey = () => { const [n, a] = cur(); return n === 'quoNew' ? 'new' : (n === 'shop' ? 'job|' : 'quo|') + a; };
-const barOn = () => { const [n, a] = cur(); return n === 'quoNew' || (n === 'shop' ? !!S.jobs[a] : BAR.includes(n) && !!Q(a)); };
-const barPh = () => ({quoNew: L('Cuéntame…', 'Raccontami…', 'Tell me…'), shop: L('¿Qué necesitas?', 'Cosa ti serve?', 'What do you need?'), mats: L('Añade o cambia…', 'Aggiungi o cambia…', 'Add or change…')}[cur()[0]] || L('Dime qué cambio…', 'Dimmi cosa cambio…', 'Tell me a change…'));
+const tkey = () => { const [n, a] = cur(); return n === 'past' ? 'past' : n === 'quoNew' ? 'new' : (n === 'shop' ? 'job|' : 'quo|') + a; };
+const barOn = () => { const [n, a] = cur(); return n === 'quoNew' || n === 'past' || (n === 'shop' ? !!S.jobs[a] : BAR.includes(n) && !!Q(a)); };
+const barPh = () => ({past: L('Cuéntame…', 'Raccontami…', 'Tell me…'), quoNew: L('Cuéntame…', 'Raccontami…', 'Tell me…'), shop: L('¿Qué necesitas?', 'Cosa ti serve?', 'What do you need?'), mats: L('Añade o cambia…', 'Aggiungi o cambia…', 'Add or change…')}[cur()[0]] || L('Dime qué cambio…', 'Dimmi cosa cambio…', 'Tell me a change…'));
 const barH = () => `<div id="aib"><div id="aipw">${panel()}</div><div id="ms"></div><form id="ask" data-f="ask"><textarea class="say" id="say" rows="1" aria-label="${barPh()}" placeholder="${barPh()}"></textarea>${ia.canHear() ? `<button type="button" id="mic" data-a="mic" aria-label="${L('Hablar', 'Parla', 'Talk')}">${I('mic')}</button>` : ''}<button aria-label="${L('Enviar', 'Invia', 'Send')}">${I('send')}</button></form></div>`;
 function panel() {
   const k = tkey(), M = TK[k] || [], i = M.length - 1, m = M[i]; if (!m || k === 'new' && !m.wait || m.hide || !m.wait && m.scr !== cur()[0]) return '';

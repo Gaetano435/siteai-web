@@ -15,14 +15,14 @@ function render(keep) {
     BAR.includes(n) && barOn() ? barH() : NODOCK.includes(n) ? '' : `<nav id="dock">${camera('d-cam', `<span>${I('cam')}</span>${L('Ticket', 'Scontrino', 'Receipt')}`)}<button class="mic" data-a="talk" aria-label="${L('Toca y habla', 'Tocca e parla', 'Tap and talk')}"><span>${I('mic')}</span>${L('Toca y habla', 'Tocca e parla', 'Tap and talk')}</button>${ctxJob() ? `<button data-a="go" data-x="extraEdit"><span>${I('plus')}</span>${L('Extra', 'Extra', 'Extra')}</button>` : `<button data-a="quoNew"><span>${I('quo')}</span>${L('Presup.', 'Preventivo', 'Quote')}</button>`}</nav>`;
   if (hold && $('#say')) { $('#say').value = hold[0]; if (hold[1]) $('#say').focus({preventScroll: true}); }
   if (n === 'chat') { micUI(); scrollTo(0, document.body.scrollHeight); } else scrollTo(0, keep ? y : 0);
-  document.querySelectorAll('[data-ph]').forEach(async im => { try { im.src = await fotos.url(im.dataset.ph); } catch (e) { im.remove(); } });
+  document.querySelectorAll('[data-ph]').forEach(async im => { try { const u = await fotos.url(im.dataset.ph); if (u) im.src = u; else im.remove(); } catch (e) { im.remove(); } });
   if (ia.live && (!$('#mic') || ia.scr !== n)) ia.stop(false); micUI(); if (mEl()) matLive(); if (n === 'quoEdit') { QE = {hand: !!Q(cur()[1])?.fixp, cost: 0}; quoLive(''); } if (n === 'sign' || n === 'quoSign') setupSig(); crewUI();
   if (draft) { for (const [k, v] of Object.entries(draft)) document.querySelectorAll(`#app form [name="${k}"]`).forEach(e => { if (e.type === 'radio') e.checked = e.value === v; else if (!/file|checkbox|hidden/.test(e.type)) e.value = v; }); draft = null; dirty = true; }
   invUI();
 }
 const HK = {job: 'job', expense: 'ticket', sort: 'sort', extraEdit: 'extra', team: 'team', shop: 'shop', inv: 'inv'};
 function go(n, ...a) {
-  $('#toast').innerHTML = '';
+  $('#toast').innerHTML = ''; uso.hit(n);
   while (a.length && (a.at(-1) === '' || a.at(-1) == null)) a.pop();
   if (cur()[0] === 'loading') stack.pop(); if (n === 'home') stack = [['home']]; else if (cur()[0] !== n || cur().join() !== [n, ...a].join()) stack.push([n, ...a]);
   render(); const h = HK[n], c = conf();
@@ -42,7 +42,7 @@ function micUI() { const m = $('#mic'); if (!m) return; m.classList.toggle('live
 
 // Asistente
 async function sendAsk() {
-  if (cur()[0] === 'quoNew') return prepTalk(); if (BAR.includes(cur()[0])) return ctxTalk(); if (cur()[0] !== 'chat') return;
+  if (cur()[0] === 'quoNew') return prepTalk(); if (cur()[0] === 'past') return pastTalk(); if (BAR.includes(cur()[0])) return ctxTalk(); if (cur()[0] !== 'chat') return;
   const el = $('#say'), t = (el?.value || '').trim(); if (!t) return; if (ia.live) { ia.stop(); return; } if (chat.at(-1)?.wait) return;
   if (window.speechSynthesis && conf().voice) try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {}
   const hist = chat.slice(-14).map(m => m.me ? {user: m.me} : {you: m.ai, actions: m.acts?.length ? (m.done === 'no' ? 'refused' : m.done ? 'confirmed' : 'pending') : undefined});
@@ -172,7 +172,7 @@ const A = {
   delExp: id => clean(id, 'exp'), delWork: id => clean(id, 'work'), delExtra: id => clean(id, 'extras'), delRem: id => clean(id, 'rem'), remDone: id => { put('rem', {...S.rem[id], done: true}); if (!$('#sheet').hidden) closeSheet(); render(true); }, delShop: id => { del('shop', id); render(true); toast(L('Eliminado', 'Eliminato', 'Deleted')); },
   delPerson: id => ask(L(`¿Eliminar a ${S.people[id].name}?`, `Eliminare ${S.people[id].name}?`, `Delete ${S.people[id].name}?`), L('Sus días de trabajo siguen contando en las obras.', 'Le sue giornate restano nei conti dei cantieri.', 'Their logged days still count on the jobs.'), L('Eliminar', 'Elimina', 'Delete'), () => { all('work').filter(w => w.person === id).forEach(w => put('work', {...w, pname: S.people[id].name})); del('people', id); stack = [['home'], ['team']]; render(); }),
   delJob: id => ask(L('¿Eliminar la obra y todo lo que contiene?', 'Eliminare il cantiere e tutto il contenuto?', 'Delete this job and everything in it?'), L('Se borran sus gastos, extras y días de trabajo. No se puede deshacer.', 'Si cancellano spese, extra e giornate. Non si può annullare.', 'Its expenses, extras and work days are deleted. This cannot be undone.'), L('Eliminar', 'Elimina', 'Delete'), () => { for (const c of ['exp', 'extras', 'work', 'shop', 'rem']) all(c).filter(o => o.job === id).forEach(o => del(c, o.id)); del('jobs', id); go('home'); }),
-  finish: id => { put('jobs', {...S.jobs[id], status: 'done', end: iso()}); go('home'); toast(L('Obra archivada', 'Cantiere archiviato', 'Job archived')); }, reopen: id => { put('jobs', {...S.jobs[id], status: 'active'}); stack = [['home'], ['job', id]]; render(); },
+  finish: id => { saveReal(id); put('jobs', {...S.jobs[id], status: 'done', end: iso()}); go('home'); toast(L('Obra archivada', 'Cantiere archiviato', 'Job archived')); }, reopen: id => { put('jobs', {...S.jobs[id], status: 'active'}); stack = [['home'], ['job', id]]; render(); },
   fullpaid: id => { const o = S.jobs[id]; addPay(id, calc(o).owed, iso(), L('Pago final', 'Saldo finale', 'Final payment')); render(true); toast(L('Pago registrado', 'Pagamento registrato', 'Payment saved')); },
   paywork: id => { const W = all('work').filter(w => w.person === id && !w.paid); W.forEach(w => put('work', {...w, paid: true})); render(true); toast(L('Marcado como pagado', 'Segnato come pagato', 'Marked as paid')); },
   exst: x => { const [id, st] = x.split('|'), o = S.extras[id]; put('extras', {...o, status: st, signedAt: st === 'approved' ? iso() + 'T' + new Date().toTimeString().slice(0, 5) : '', ...(st === 'sent' ? {sign: '', signName: '', sentAt: o.sentAt || iso()} : {})}); render(true); toast(est(st)); },
