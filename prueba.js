@@ -1,5 +1,5 @@
 // Fase de prueba fuera de Claude: acceso con código, avisos de fallos y registro de peticiones
-const VER = 'v1.1';
+const VER = 'v1.2';
 const HOST = !window.claude?.use;
 const LOG = 'https://demon8n-n8n.cup5ta.easypanel.host/webhook/siteai-log';
 const mem = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};

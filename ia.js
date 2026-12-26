@@ -41,7 +41,7 @@ const ia = {s: undefined, d: undefined, live: false, webhook: 'https://demon8n-n
     const t0 = Date.now(); m.start(); this.tm = setTimeout(() => this.stop(), this.recMax); this.busy = false; this.asking = false; this.live = true; micUI(); off = level(st);
   },
   stop(send = true) { this.send = send; if (this.d) this.d.stop().catch(() => {}); else if (this.m?.state === 'recording') { this.keep = send; this.m.stop(); } else this.r?.stop(); },
-  say(t) { if (!conf().voice || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[*_#]/g, '')); u.lang = LOC(); const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === u.lang); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} }
+  say(t) { if (!conf().voice || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[*_#]/g, '')); u.lang = LOC(); const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === u.lang); if (v) u.voice = v; const T = b => document.body.classList.toggle('dice', b); u.onstart = () => T(true); u.onend = u.onerror = () => T(false); speechSynthesis.speak(u); } catch (e) {} }
 };
 const audio = new Audio();
 const guia = f => { audio.pause(); audio.src = `voces/${conf().lang}/${f}.mp3`; audio.play().catch(() => {}); };

@@ -5,7 +5,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const S = {jobs: {}, exp: {}, extras: {}, people: {}, work: {}, shop: {}, rem: {}, inv: {}, quo: {}, cli: {}, old: {}, set: {}};
 const PAIS = {ES: {n: ['España', 'Spagna', 'Spain'], iva: [21, 10, 4], cur: 'EUR'}, IT: {n: ['Italia', 'Italia', 'Italy'], iva: [22, 10, 5, 4], cur: 'EUR'}, UK: {n: ['Reino Unido', 'Regno Unito', 'United Kingdom'], iva: [20, 5, 0], cur: 'GBP'}, OT: {n: ['Otro país', 'Altro Paese', 'Other country'], iva: [20], cur: 'EUR'}};
-const conf = () => ({id: 'main', lang: 'es', country: 'ES', rates: [21, 10, 4], cur: 'EUR', reclaim: true, voice: true, guide: true, seen: {}, co: {}, ...S.set.main});
+const conf = () => ({id: 'main', lang: 'es', country: 'ES', rates: [21, 10, 4], cur: 'EUR', reclaim: true, voice: true, guide: true, mascot: true, seen: {}, co: {}, ...S.set.main});
 const LI = () => ['es', 'it', 'en'].indexOf(conf().lang);
 const L = (...a) => a[LI()] ?? a[0];                       // L(español, italiano, inglés)
 const LOC = () => ({es: 'es-ES', it: 'it-IT', en: 'en-GB'}[conf().lang]);
