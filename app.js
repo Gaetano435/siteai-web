@@ -11,10 +11,10 @@ let dirty = false, draft = null;
 function render(keep) {
   const [n, ...a] = cur(), y = scrollY, o_ = $('#foot #say'), key = cur().join(), hold = o_ && render.k === key ? [o_.value, document.activeElement === o_] : null; render.k = key; document.documentElement.lang = conf().lang; dirty = false;
   let h; try { h = V[n](...a); } catch (e) { bug(e, 'Schermata ' + n); h = V.crash(); } $('#app').innerHTML = h;
-  $('#foot').innerHTML = n === 'chat' ? `<form id="ask" data-f="ask"><textarea class="say" id="say" rows="1" aria-label="${L('Tu pregunta', 'La tua domanda', 'Your question')}" placeholder="${ia.canHear() ? L('Habla o escribe…', 'Parla o scrivi…', 'Talk or type…') : L('Escribe aquí…', 'Scrivi qui…', 'Type here…')}"></textarea>${ia.canHear() ? `<button type="button" id="mic" data-a="mic" aria-label="${L('Hablar', 'Parla', 'Talk')}">${I('mic')}</button>` : ''}<button aria-label="${L('Enviar', 'Invia', 'Send')}">${I('send')}</button></form>` :
+  $('#foot').innerHTML = n === 'chat' ? `<form id="ask" data-f="ask"><textarea class="say" id="say" rows="1" aria-label="${L('Tu pregunta', 'La tua domanda', 'Your question')}" placeholder="${ia.canHear() ? L('Habla o escribe…', 'Parla o scrivi…', 'Talk or type…') : L('Escribe aquí…', 'Scrivi qui…', 'Type here…')}"></textarea>${ia.canHear() ? `<button type="button" id="mic" data-a="mic" aria-label="${L('Hablar', 'Parla', 'Talk')}">${I('mic')}</button>` : ''}<button id="snd" aria-label="${L('Enviar', 'Invia', 'Send')}">${I('send')}</button></form>` :
     BAR.includes(n) && barOn() ? barH() : NODOCK.includes(n) ? '' : `<nav id="dock">${camera('d-cam', `<span>${I('cam')}</span>${L('Ticket', 'Scontrino', 'Receipt')}`)}<button class="mic" data-a="talk" aria-label="${L('Toca y habla', 'Tocca e parla', 'Tap and talk')}"><span>${I('mic')}</span>${L('Toca y habla', 'Tocca e parla', 'Tap and talk')}</button>${ctxJob() ? `<button data-a="go" data-x="extraEdit"><span>${I('plus')}</span>${L('Extra', 'Extra', 'Extra')}</button>` : `<button data-a="quoNew"><span>${I('quo')}</span>${L('Presup.', 'Preventivo', 'Quote')}</button>`}</nav>`;
   if (hold && $('#say')) { $('#say').value = hold[0]; if (hold[1]) $('#say').focus({preventScroll: true}); }
-  if (n === 'chat') { micUI(); scrollTo(0, document.body.scrollHeight); } else scrollTo(0, keep ? y : 0);
+  if (n === 'chat') { scrollTo(0, document.body.scrollHeight); } else scrollTo(0, keep ? y : 0);
   document.querySelectorAll('[data-ph]').forEach(async im => { try { const u = await fotos.url(im.dataset.ph); if (u) im.src = u; else im.remove(); } catch (e) { im.remove(); } });
   if (ia.live && (!$('#mic') || ia.scr !== n)) ia.stop(false); micUI(); if (mEl()) matLive(); if (n === 'quoEdit') { QE = {hand: !!Q(cur()[1])?.fixp, cost: 0}; quoLive(''); } if (n === 'sign' || n === 'quoSign') setupSig(); crewUI();
   if (draft) { for (const [k, v] of Object.entries(draft)) document.querySelectorAll(`#app form [name="${k}"]`).forEach(e => { if (e.type === 'radio') e.checked = e.value === v; else if (!/file|checkbox|hidden/.test(e.type)) e.value = v; }); draft = null; dirty = true; }
@@ -38,11 +38,10 @@ function sheet(h) { sheetBack = document.activeElement; $('#sheet').innerHTML = 
 function closeSheet() { $('#sheet').hidden = true; audio.pause(); sheetBack?.isConnected && sheetBack.focus(); }
 function help(k) { sheet(`<div class="row"><span class="cy">${I('vol')}</span><span class="grow"></span></div><p class="t">${esc(htxt(k))}</p><div class="bs">${btn(L('Escuchar', 'Ascolta', 'Listen'), 'play', k, '', 'play')}${btn(L('Entendido', 'Capito', 'Got it'), 'close', '', 'p')}</div>`); guia(HELP[k][0]); }
 let yes; function ask(t, s, b, fn) { yes = fn; sheet(`<p class="t">${esc(t)}</p><p class="m">${esc(s)}</p><div class="bs">${btn(L('Cancelar', 'Annulla', 'Cancel'), 'close')}${btn(b, 'yes', '', 'x')}</div>`); }
-function micUI() { const m = $('#mic'); if (!m) return; m.classList.toggle('live', ia.live); m.disabled = !!ia.busy; m.innerHTML = ia.busy ? '<span class="sp"></span>' : I(ia.live ? 'stop' : 'mic'); m.setAttribute('aria-label', ia.live ? L('Parar y enviar', 'Ferma e invia', 'Stop and send') : L('Hablar', 'Parla', 'Talk')); }
 
 // Asistente
 async function sendAsk() {
-  if (cur()[0] === 'quoNew') return prepTalk(); if (cur()[0] === 'past') return pastTalk(); if (BAR.includes(cur()[0])) return ctxTalk(); if (cur()[0] !== 'chat') return;
+  if (cur()[0] === 'quoNew') return prepTalk(); if (cur()[0] === 'past') return pastTalk(); if (cur()[0] === 'quoAsk') return askTalk(); if (BAR.includes(cur()[0])) return ctxTalk(); if (cur()[0] !== 'chat') return;
   const el = $('#say'), t = (el?.value || '').trim(); if (!t) return; if (ia.live) { ia.stop(); return; } if (chat.at(-1)?.wait) return;
   if (window.speechSynthesis && conf().voice) try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (e) {}
   const hist = chat.slice(-14).map(m => m.me ? {user: m.me} : {you: m.ai, actions: m.acts?.length ? (m.done === 'no' ? 'refused' : m.done ? 'confirmed' : 'pending') : undefined});
