@@ -28,14 +28,14 @@ function go(n, ...a) {
   render(); const h = HK[n], c = conf();
   if (h && c.guide && c.done && !c.seen[h] && !(n === 'expense' && (!a[0] || S.exp[a[0]]?.ok)) && !(n === 'sort' && !pend().length)) { setConf({seen: {...c.seen, [h]: 1}}); help(h); }
 }
-function back() { if (cur()[0] === 'chat') { if (ia.live) ia.stop(false); window.speechSynthesis?.cancel(); } if (stack.length > 1) stack.pop(); else stack = [['home']]; while (stack.length > 1 && cur()[0] === 'loading') stack.pop(); render(); }
+function back() { if (cur()[0] === 'chat') { if (ia.live) ia.stop(false); vox.hush(); } if (stack.length > 1) stack.pop(); else stack = [['home']]; while (stack.length > 1 && cur()[0] === 'loading') stack.pop(); render(); }
 const pop = () => { if (stack.length > 1) stack.pop(); };
 const refresh = () => { if (loaded && !typing()) render(true); };
 
 function toast(t) { clearTimeout(toastT); $('#toast').innerHTML = `<div><b class="grow">${esc(t)}</b></div>`; toastT = setTimeout(() => { $('#toast').innerHTML = ''; }, 2600); }
 let sheetBack;
 function sheet(h) { sheetBack = document.activeElement; $('#sheet').innerHTML = `<div>${h}</div>`; $('#sheet').hidden = false; $('#sheet button')?.focus(); }
-function closeSheet() { $('#sheet').hidden = true; audio.pause(); sheetBack?.isConnected && sheetBack.focus(); }
+function closeSheet() { if (!$('#sheet').hidden) vox.hush(); $('#sheet').hidden = true; audio.pause(); sheetBack?.isConnected && sheetBack.focus(); }
 function help(k) { sheet(`<div class="row"><span class="cy">${I('vol')}</span><span class="grow"></span></div><p class="t">${esc(htxt(k))}</p><div class="bs">${btn(L('Escuchar', 'Ascolta', 'Listen'), 'play', k, '', 'play')}${btn(L('Entendido', 'Capito', 'Got it'), 'close', '', 'p')}</div>`); guia(HELP[k][0]); }
 let yes; function ask(t, s, b, fn) { yes = fn; sheet(`<p class="t">${esc(t)}</p><p class="m">${esc(s)}</p><div class="bs">${btn(L('Cancelar', 'Annulla', 'Cancel'), 'close')}${btn(b, 'yes', '', 'x')}</div>`); }
 
@@ -157,7 +157,7 @@ const A = {
   go: x => { if (!$('#sheet').hidden) closeSheet(); go(...x.split('|')); }, home: () => go('home'), back, close: closeSheet, help, play: k => guia(HELP[k][0]), yes: () => { closeSheet(); yes?.(); },
   lang: x => { draft = Object.fromEntries([...document.querySelectorAll('#app form input[name=uname]')].map(e => [e.name, e.value])); setConf({lang: x}); render(true); },
   theme: x => { mem.set('siteai-theme', x); applyTheme(); render(true); },
-  skip: () => { audio.pause(); setConf({done: true}); stack = [['home']]; render(); }, reguide: () => { setConf({seen: {}, done: false}); go(jobs('active').length ? 'guia2' : 'guia1'); guia(HELP[jobs('active').length ? 'guia2' : 'guia1'][0]); },
+  skip: () => { audio.pause(); vox.hush(); setConf({done: true}); stack = [['home']]; render(); }, reguide: () => { setConf({seen: {}, done: false}); go(jobs('active').length ? 'guia2' : 'guia1'); guia(HELP[jobs('active').length ? 'guia2' : 'guia1'][0]); },
   talk: x => { const c = ctxJob(); if (c !== chatJob) { chat = []; chatJob = c; } go('chat'); if (x) $('#say').value = x; ia.hear(); if (x) ia.base = x; }, mic: () => ia.live ? ia.stop() : ia.hear(), ask: x => { $('#say').value = x; sendAsk(); },
   actNo: i => { chat[i].done = 'no'; outcome(chat[i].rid, 'refused'); render(); },
   actYes: i => { const m = chat[i]; if (m.done) return; m.done = 'yes'; outcome(m.rid, 'confirmed'); const last = doActs(m.acts), a = m.acts[0]; if (!conf().done && m.acts.some(a => a.type === 'job')) { chat = []; stack = [['guia2']]; render(); guia(HELP.guia2[0]); return; }

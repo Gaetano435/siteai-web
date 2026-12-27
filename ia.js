@@ -20,7 +20,7 @@ const ia = {s: undefined, d: undefined, live: false, webhook: 'https://demon8n-n
   canHear() { return !!(this.d || this.canRec() || HOST && (window.SpeechRecognition || window.webkitSpeechRecognition)); },
   typeIt(why) { this.live = false; this.busy = false; micUI(); this.el()?.focus(); if (why) toast(why); },
   hear() {
-    const e = this.el(), w = cur()[0] !== 'chat' && e?.value.trim(); this.base = w ? w + ' ' : ''; this.send = false; this.scr = cur()[0]; speechSynthesis?.cancel?.(); audio.pause();
+    const e = this.el(), w = cur()[0] !== 'chat' && e?.value.trim(); this.base = w ? w + ' ' : ''; this.send = false; this.scr = cur()[0]; vox.hush(); audio.pause();
     if (this.d) { this.d.start().catch(e => { if (e?.code !== 'dismissed') this.d = null; this.typeIt(); }); return; }
     if (this.canRec()) return this.rec();
     const R = HOST && (window.SpeechRecognition || window.webkitSpeechRecognition); if (!R) return this.typeIt();
@@ -41,10 +41,10 @@ const ia = {s: undefined, d: undefined, live: false, webhook: 'https://demon8n-n
     const t0 = Date.now(); m.start(); this.tm = setTimeout(() => this.stop(), this.recMax); this.busy = false; this.asking = false; this.live = true; micUI(); off = level(st);
   },
   stop(send = true) { this.send = send; if (this.d) this.d.stop().catch(() => {}); else if (this.m?.state === 'recording') { this.keep = send; this.m.stop(); } else this.r?.stop(); },
-  say(t) { if (!conf().voice || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.replace(/[*_#]/g, '')); u.lang = LOC(); const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === u.lang); if (v) u.voice = v; const T = b => document.body.classList.toggle('dice', b); u.onstart = () => T(true); u.onend = u.onerror = () => T(false); speechSynthesis.speak(u); } catch (e) {} }
+  say(t) { if (conf().voice) vox.say(t); }
 };
 const audio = new Audio();
-const guia = f => { audio.pause(); audio.src = `voces/${conf().lang}/${f}.mp3`; audio.play().catch(() => {}); };
+const guia = f => { const h = Object.values(HELP).find(x => x[0] === f); if (h && vox.can()) return vox.say(h[1][LI()]); vox.hush(); audio.pause(); audio.src = `voces/${conf().lang}/${f}.mp3`; audio.play().catch(() => {}); };
 
 const LN = () => ({es: 'Spanish (Spain)', it: 'Italian', en: 'British English'}[conf().lang]);
 const jobsBrief = () => jobs('active').map(j => ({id: j.id, name: j.name, client: j.client, toBuy: all('shop').filter(s => s.job === j.id && !s.done).map(s => ({id: s.id, name: s.name, qty: s.qty || 1}))}));
