@@ -14,12 +14,12 @@ const ia = {s: undefined, d: undefined, live: false, webhook: 'https://demon8n-n
 
   // Voz a texto
   wire() { this.d.onPartial(({text}) => this.show(this.base + text)); this.d.onFinal(({text}) => { this.base += text.trim() + ' '; this.show(this.base); }); this.d.onState(({state, reason}) => { this.live = state === 'listening'; micUI(); if (state === 'idle') this.done(this.send && reason !== 'hidden'); }); },
-  base: '', send: false, busy: false, after: null, recMax: 150000, el() { return $('#say'); },
+  base: '', send: false, busy: false, after: null, recMax: 600000, el() { return $('#say'); },
   show(t) { const e = this.el(); if (e) { e.value = t; e.dispatchEvent(new Event('input', {bubbles: true})); } },
   canRec() { return HOST && !!(tcode() && navigator.mediaDevices?.getUserMedia && window.MediaRecorder); },
   canHear() { return !!(this.d || this.canRec() || HOST && (window.SpeechRecognition || window.webkitSpeechRecognition)); },
   typeIt(why) { this.live = false; this.busy = false; micUI(); this.el()?.focus(); if (why) toast(why); },
-  hear() {
+  hear() { awake.on();
     const e = this.el(), w = cur()[0] !== 'chat' && e?.value.trim(); this.base = w ? w + ' ' : ''; this.send = false; this.scr = cur()[0]; vox.hush(); audio.pause();
     if (this.d) { this.d.start().catch(e => { if (e?.code !== 'dismissed') this.d = null; this.typeIt(); }); return; }
     if (this.canRec()) return this.rec();
@@ -35,10 +35,14 @@ const ia = {s: undefined, d: undefined, live: false, webhook: 'https://demon8n-n
     try { st = await navigator.mediaDevices.getUserMedia({audio: true}); } catch (e) { this.asking = false; bug(e, 'micro'); return this.typeIt(L('No tengo permiso para el micrófono. Puedes usar el del teclado.', 'Non ho il permesso per il microfono. Puoi usare quello della tastiera.', 'I have no microphone permission. You can use the one on your keyboard.')); }
     const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported?.(t)) || '', m = this.m = new MediaRecorder(st, {...(type ? {mimeType: type} : {}), audioBitsPerSecond: 32000}), B = []; this.keep = true;
     m.ondataavailable = e => e.data.size && B.push(e.data);
-    m.onstop = async () => { clearTimeout(this.tm); off(); st.getTracks().forEach(t => t.stop()); this.live = false; const send = this.send, sec = (Date.now() - t0) / 1000; if (!this.keep || !B.length || sec < .4) { this.after = null; return this.done(false); } this.busy = true; micUI();
-      try { const b = new Blob(B, {type: m.mimeType || type || 'audio/mp4'}), r = await fetch(this.webhook.replace('siteai-ia', 'siteai-voz'), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: tcode(), dev: cp.dev(), lang: conf().lang, sec: Math.round(sec), version: VER, audio: await toURL(b)}), signal: AbortSignal.timeout?.(60000)}), j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw {code: j.error || r.status}; if (!j.text?.trim()) { this.after = null; this.done(false); return toast(L('No te he oído bien. Prueba otra vez.', 'Non ti ho sentito bene. Riprova.', 'I did not hear you. Try again.')); } this.show(this.base + j.text.trim()); this.done(send);
-      } catch (e) { bug(e?.message || 'voz ' + (e?.code || e), 'micro'); this.after = null; this.typeIt(L('No he podido escucharte. Usa el micrófono del teclado.', 'Non sono riuscito ad ascoltarti. Usa il microfono della tastiera.', 'I could not hear you. Use the microphone on your keyboard.')); } };
+    m.onstop = async () => { clearTimeout(this.tm); off(); st.getTracks().forEach(t => t.stop()); this.live = false; const send = this.send, sec = (Date.now() - t0) / 1000; if (!this.keep || !B.length || sec < .4) { this.after = null; return this.done(false); } return this.tx(new Blob(B, {type: m.mimeType || type || 'audio/mp4'}), sec, send); };
     const t0 = Date.now(); m.start(); this.tm = setTimeout(() => this.stop(), this.recMax); this.busy = false; this.asking = false; this.live = true; micUI(); off = level(st);
+  },
+  // Pasa la grabación a texto; si falla la guarda para repetir sin volver a hablar
+  async tx(b, sec, send) {
+    this.busy = true; micUI(); const scr = cur().join();
+    try { const r = await fetch(this.webhook.replace('siteai-ia', 'siteai-voz'), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: tcode(), dev: cp.dev(), lang: conf().lang, sec: Math.round(sec), version: VER, audio: await toURL(b)}), signal: AbortSignal.timeout?.(sec > 60 ? 170000 : 60000)}), j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw {code: j.error || r.status}; this.lost = null; if (!j.text?.trim()) { this.after = null; this.done(false); return toast(L('No te he oído bien. Prueba otra vez.', 'Non ti ho sentito bene. Riprova.', 'I did not hear you. Try again.')); } if (cur().join() !== scr && !this.el()) { this.after = null; return this.done(false); } this.show(this.base + j.text.trim()); this.done(send);
+    } catch (e) { bug(`${e?.message || 'voz ' + (e?.code || e)} · ${Math.round(sec)} s · ${Math.round(b.size / 1024)} KB`, 'micro'); this.after = null; if (['daily_limit', 'code', 'device'].includes(e?.code)) return this.typeIt(this.why(e)); if (sec < 15) return this.typeIt(L('No he podido escucharte. Prueba otra vez.', 'Non sono riuscito ad ascoltarti. Riprova.', 'I could not hear you. Try again.')); this.lost = {b, sec}; this.busy = false; micUI(); sheet(`<p class="t">${L('No he podido pasarlo a texto', 'Non sono riuscito a trascriverlo', 'I could not write it down')}</p><p class="m">${L('Tu grabación sigue aquí: no hace falta que lo repitas.', 'La tua registrazione è ancora qui: non serve ripetere.', 'Your recording is still here: no need to say it again.')}</p>${btn(L('Probar otra vez', 'Riprova', 'Try again'), 'micAgain', '', 'p')}${btn(L('Borrarla', 'Cancellala', 'Delete it'), 'micDrop')}`); }
   },
   stop(send = true) { this.send = send; if (this.d) this.d.stop().catch(() => {}); else if (this.m?.state === 'recording') { this.keep = send; this.m.stop(); } else this.r?.stop(); },
   say(t) { if (conf().voice) vox.say(t); }
