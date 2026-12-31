@@ -58,7 +58,9 @@ async function readTicket(blob, job) {
   const r = await ia.json(`Read this photo of a purchase receipt or supplier invoice from a building trade business.
 Active jobs: ${JSON.stringify(jobsBrief().filter(j => !job || j.id === job))}
 Default VAT rate: ${c.rates[0]}. Today: ${iso()}.
-Return ONLY JSON: {"readable":true,"supplier":"","date":"YYYY-MM-DD or empty","total":0,"vat":${c.rates[0]},"desc":"2-5 words in ${LN()} summing up the goods","lines":[{"n":"product","q":1,"p":0}],"match":[{"id":"toBuy id","qty":1}],"job":"job id or empty","why":"short reason in ${LN()}"}
+Return ONLY JSON: {"readable":true,"supplier":"","date":"YYYY-MM-DD or empty","total":0,"vat":${c.rates[0]},"desc":"2-5 words in ${LN()} summing up the goods","lines":[{"n":"product","q":1,"u":"unit sold","p":0,"r":"","ru":0}],"match":[{"id":"toBuy id","qty":1}],"job":"job id or empty","why":"short reason in ${LN()}"}
+LIST [id, material, unit]: ${JSON.stringify(LREF.map(r => [r.id, r.N[LI()], LU[r.u][LI()]]))}
+Lines: n = the product in plain words with brand and size, no codes. q = how many. p = what the whole line cost INCLUDING VAT, after discounts (if the document prints net prices, add the VAT). Skip deposits, bags, delivery and discounts as lines. r = id of the LIST only when the line is clearly that product, else empty. ru = price of ONE unit of that LIST entry incl. VAT, converted from the size printed (example: blocks of 62.5x25 cm at 3.76 each = 24.06 per m2); 0 if the size needed is not printed.
 Rules: total is the final amount paid INCLUDING VAT. vat is the main VAT percentage printed, 0 if the receipt shows no VAT. Never guess numbers you cannot read: use readable:false if the total is not legible. Set job only if the receipt mentions the client or job, or the goods clearly match that job's toBuy list; otherwise empty. match = the toBuy items that appear on the receipt, judged by meaning (brands and abbreviations differ), with the quantity bought in the list's own unit; leave qty 0 if the quantity is unclear. Leave match empty if none appear.`, [blob], {kind: 'ticket'});
   return r && typeof r === 'object' ? r : {readable: false};
 }
