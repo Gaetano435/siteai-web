@@ -1,7 +1,9 @@
 // Facturas: datos de la empresa, borrador, documento, PDF y envío
 const CT = () => conf().country;
 // En España un programa que emite facturas debe cumplir el RRSIF (Verifactu): aquí no se emiten
-const INV = () => CT() !== 'ES';
+// Ahora apagadas en todos los países. Para volver a encenderlas, pon los países aquí: ['IT', 'UK', 'OT']
+const INV_ON = [];
+const INV = () => INV_ON.includes(CT());
 const DOCL = () => ({ES: 'es', IT: 'it', UK: 'en'}[CT()] || (conf().lang === 'ro' ? 'en' : conf().lang));      // el documento va en el idioma del país, no en el de la app
 const LD = (g, a, b, c) => ({es: a, it: b, en: c, ro: g === 'ro' ? roD(b) : 0}[g] || a);
 const dloc = g => ({es: 'es-ES', it: 'it-IT', en: 'en-GB', ro: 'ro-RO'}[g] || 'es-ES');
